@@ -1,0 +1,621 @@
+
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>灵动后台 - 多任务卡片模拟器</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: radial-gradient(circle at 20% 30%, #1a1a2e, #0f0f1a);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            font-family: system-ui, -apple-system, 'Segoe UI', 'SF Pro Text', 'Helvetica Neue', sans-serif;
+            padding: 16px;
+        }
+
+        /* 手机容器 */
+        .phone {
+            width: 375px;
+            max-width: 100%;
+            height: 700px;
+            background: #000000;
+            border-radius: 44px;
+            box-shadow: 0 30px 40px rgba(0, 0, 0, 0.5), 0 0 0 8px #3a3a44, 0 0 0 12px #1e1e2a;
+            overflow: hidden;
+            position: relative;
+            backdrop-filter: blur(2px);
+        }
+
+        /* 动态岛装饰 */
+        .dynamic-island {
+            position: absolute;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 110px;
+            height: 34px;
+            background: rgba(30, 30, 35, 0.85);
+            backdrop-filter: blur(12px);
+            border-radius: 28px;
+            z-index: 30;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 14px;
+            color: white;
+            font-size: 12px;
+            font-weight: 500;
+            letter-spacing: 0.2px;
+            border: 0.5px solid rgba(255,255,255,0.2);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+        }
+        .time {
+            font-weight: 600;
+        }
+        .battery {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+        }
+
+        /* 后台主界面 - 可滚动卡片列表 */
+        .app-list {
+            height: 100%;
+            width: 100%;
+            overflow-y: auto;
+            overflow-x: hidden;
+            padding: 70px 16px 30px 16px;
+            scroll-snap-type: y mandatory;
+            -webkit-overflow-scrolling: touch;
+            background: rgba(0, 0, 0, 0.4);
+            backdrop-filter: blur(2px);
+        }
+
+        /* 隐藏滚动条但保持功能 (简洁) */
+        .app-list::-webkit-scrollbar {
+            width: 4px;
+        }
+        .app-list::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .app-list::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.3);
+            border-radius: 10px;
+        }
+
+        /* 每个后台卡片 */
+        .card {
+            scroll-snap-align: start;
+            background: rgba(28, 28, 35, 0.85);
+            backdrop-filter: blur(24px);
+            border-radius: 34px;
+            margin-bottom: 24px;
+            padding: 18px 16px 20px 16px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.3);
+            transition: transform 0.2s ease, background 0.2s;
+            cursor: pointer;
+        }
+        .card:active {
+            transform: scale(0.98);
+            background: rgba(40, 40, 48, 0.95);
+        }
+
+        /* 卡片头部：图标 + 应用名 + 状态 */
+        .card-header {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            margin-bottom: 16px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            padding-bottom: 12px;
+        }
+        .app-icon {
+            width: 52px;
+            height: 52px;
+            background: rgba(255,255,255,0.15);
+            border-radius: 18px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 32px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            backdrop-filter: blur(4px);
+        }
+        .app-info {
+            flex: 1;
+        }
+        .app-name {
+            font-size: 20px;
+            font-weight: 700;
+            color: white;
+            letter-spacing: -0.3px;
+        }
+        .app-meta {
+            font-size: 13px;
+            color: rgba(255,255,255,0.6);
+            margin-top: 4px;
+            display: flex;
+            gap: 8px;
+        }
+        .badge {
+            background: rgba(0,200,255,0.3);
+            padding: 2px 8px;
+            border-radius: 30px;
+            font-size: 11px;
+            color: #7dd3fc;
+        }
+
+        /* 预览内容区域 (缩略内容) */
+        .preview-content {
+            min-height: 80px;
+            background: rgba(0,0,0,0.3);
+            border-radius: 24px;
+            padding: 12px;
+            color: #e2e2e6;
+            font-size: 14px;
+            transition: all 0.1s;
+        }
+        /* 不同应用预览风格 */
+        .qq-preview {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+        .qq-avatar {
+            width: 44px;
+            height: 44px;
+            background: #12b7f5;
+            border-radius: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 20px;
+            color: white;
+        }
+        .qq-msg {
+            background: rgba(255,255,255,0.1);
+            border-radius: 20px;
+            padding: 6px 12px;
+            max-width: 180px;
+        }
+        .calc-preview {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            gap: 8px;
+        }
+        .calc-row {
+            background: #1e1e2c;
+            border-radius: 16px;
+            padding: 8px 10px;
+            font-family: monospace;
+            font-weight: 600;
+            text-align: center;
+        }
+        .wechat-preview {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+        .chat-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        .chat-bubble {
+            background: #2c2c38;
+            border-radius: 18px;
+            padding: 6px 12px;
+            font-size: 13px;
+        }
+
+        /* 模态框 - 点击卡片后查看详细内容 */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(12px);
+            z-index: 1000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            visibility: hidden;
+            opacity: 0;
+            transition: visibility 0.2s, opacity 0.2s ease;
+            font-family: system-ui;
+        }
+        .modal.active {
+            visibility: visible;
+            opacity: 1;
+        }
+        .modal-card {
+            width: 300px;
+            max-width: 85%;
+            background: rgba(20, 20, 28, 0.96);
+            backdrop-filter: blur(30px);
+            border-radius: 48px;
+            padding: 24px 20px 28px;
+            border: 1px solid rgba(255,255,255,0.25);
+            box-shadow: 0 25px 45px rgba(0,0,0,0.5);
+            text-align: center;
+            color: white;
+            animation: modalPop 0.25s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+        }
+        @keyframes modalPop {
+            from {
+                transform: scale(0.92);
+                opacity: 0;
+            }
+            to {
+                transform: scale(1);
+                opacity: 1;
+            }
+        }
+        .modal-icon {
+            font-size: 56px;
+            background: rgba(255,255,255,0.1);
+            width: 90px;
+            height: 90px;
+            border-radius: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 18px;
+        }
+        .modal-title {
+            font-size: 28px;
+            font-weight: 700;
+            margin-bottom: 16px;
+        }
+        .modal-detail {
+            font-size: 16px;
+            line-height: 1.45;
+            background: rgba(255,255,255,0.05);
+            padding: 16px;
+            border-radius: 32px;
+            margin: 12px 0 16px;
+            text-align: left;
+            max-height: 240px;
+            overflow-y: auto;
+        }
+        .close-btn {
+            background: #2c6e9e;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 40px;
+            font-weight: 600;
+            color: white;
+            font-size: 16px;
+            margin-top: 8px;
+            width: 100%;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        .close-btn:hover, .close-btn:active {
+            background: #1f4f73;
+        }
+        /* 提示滑动感 */
+        .indicator {
+            text-align: center;
+            margin-bottom: 8px;
+            color: rgba(255,255,255,0.4);
+            font-size: 11px;
+            letter-spacing: 1px;
+        }
+    </style>
+</head>
+<body>
+<div class="phone">
+    <div class="dynamic-island">
+        <span class="time">9:41</span>
+        <span class="battery">📶 🔋 98%</span>
+    </div>
+    <div class="app-list" id="appList">
+        <!-- 提示上滑/下滑 -->
+        <div class="indicator" style="margin-top: 0; margin-bottom: 10px;">↓ 滑动切换后台 ↓</div>
+        <!-- QQ 卡片 -->
+        <div class="card" data-app="qq">
+            <div class="card-header">
+                <div class="app-icon">🐧</div>
+                <div class="app-info">
+                    <div class="app-name">QQ</div>
+                    <div class="app-meta"><span class="badge">99+ 新消息</span><span>活跃中</span></div>
+                </div>
+            </div>
+            <div class="preview-content">
+                <div class="qq-preview">
+                    <div class="qq-avatar">F</div>
+                    <div class="qq-msg">🐧 飞翔的企鹅: 今晚峡谷见！</div>
+                </div>
+                <div style="font-size:12px; margin-top: 8px; opacity:0.7;">还有2条未读消息...</div>
+            </div>
+        </div>
+
+        <!-- 计算器 卡片 -->
+        <div class="card" data-app="calculator">
+            <div class="card-header">
+                <div class="app-icon">🧮</div>
+                <div class="app-info">
+                    <div class="app-name">计算器</div>
+                    <div class="app-meta"><span class="badge">科学模式</span><span>最后运算</span></div>
+                </div>
+            </div>
+            <div class="preview-content">
+                <div class="calc-preview">
+                    <div class="calc-row">128 + 256</div>
+                    <div class="calc-row" style="background:#2d2d3a;">= 384</div>
+                </div>
+                <div style="margin-top: 8px; font-size:12px;">历史记录: 15*8=120, 1024/4=256</div>
+            </div>
+        </div>
+
+        <!-- 微信 卡片 -->
+        <div class="card" data-app="wechat">
+            <div class="card-header">
+                <div class="app-icon">💬</div>
+                <div class="app-info">
+                    <div class="app-name">微信</div>
+                    <div class="app-meta"><span class="badge">3条消息</span><span>语音待听</span></div>
+                </div>
+            </div>
+            <div class="preview-content">
+                <div class="wechat-preview">
+                    <div class="chat-row">
+                        <span>👩🏻 小玲:</span>
+                        <div class="chat-bubble">周末聚餐去哪？</div>
+                    </div>
+                    <div class="chat-row">
+                        <span>📢 文件传输助手:</span>
+                        <div class="chat-bubble">收到1个文件</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 增加一个额外的卡片展示更多后台感：音乐后台 (可选增加演示) 为了更丰富，再来一个网易云样式 -->
+        <div class="card" data-app="music">
+            <div class="card-header">
+                <div class="app-icon">🎵</div>
+                <div class="app-info">
+                    <div class="app-name">网易云音乐</div>
+                    <div class="app-meta"><span class="badge">播放中</span><span>动感模式</span></div>
+                </div>
+            </div>
+            <div class="preview-content">
+                <div style="display:flex; align-items:center; gap:12px;">
+                    <div style="background:#ff7b2c; width:40px; height:40px; border-radius:12px; display:flex; align-items:center; justify-content:center;">🎧</div>
+                    <div><div style="font-weight:500;">《夜曲》- 周杰伦</div><div style="font-size:11px;">04:32 / 05:21</div></div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 可继续增加，但是滑动已经够用 -->
+        <div class="indicator" style="margin-top: 8px;">↑ 继续滑动 ↑</div>
+    </div>
+</div>
+
+<!-- 详情模态框 -->
+<div id="detailModal" class="modal">
+    <div class="modal-card">
+        <div class="modal-icon" id="modalIcon">📱</div>
+        <div class="modal-title" id="modalTitle">应用名称</div>
+        <div class="modal-detail" id="modalDetail">
+            这里是应用的详细内容展示，您可以浏览更多信息。
+        </div>
+        <button class="close-btn" id="closeModalBtn">关闭</button>
+    </div>
+</div>
+
+<script>
+    // 获取卡片元素列表与模态框
+    const cards = document.querySelectorAll('.card');
+    const modal = document.getElementById('detailModal');
+    const modalIcon = document.getElementById('modalIcon');
+    const modalTitle = document.getElementById('modalTitle');
+    const modalDetail = document.getElementById('modalDetail');
+    const closeModalBtn = document.getElementById('closeModalBtn');
+
+    // 定义每个应用对应的详细内容 (真实点进去的效果)
+    const appDetails = {
+        qq: {
+            icon: '🐧',
+            title: 'QQ',
+            content: `
+                <div style="display:flex; flex-direction:column; gap:12px;">
+                    <div><strong>🐧 好友列表</strong><br/>飞翔的企鹅：在吗？<br/>小冰：今晚打游戏~</div>
+                    <div><strong>📢 群聊【技术交流群】</strong><br/>大佬: 最新前端框架真不错</div>
+                    <div><strong>🔔 空间动态</strong><br/>好友上传了新照片~</div>
+                    <div style="border-top:0.5px solid rgba(255,255,255,0.2); margin-top:6px; padding-top:8px;">✨ 离线消息2条 | 在线状态</div>
+                </div>
+            `
+        },
+        calculator: {
+            icon: '🧮',
+            title: '计算器 · 专业版',
+            content: `
+                <div style="font-family: monospace; font-size: 18px;">
+                    <div>📐 最近计算:</div>
+                    <div style="background:#00000040; border-radius:20px; padding:12px; margin-top:8px;">
+                        128 + 256 = 384<br/>
+                        15 × 8 = 120<br/>
+                        1024 ÷ 4 = 256<br/>
+                        √(144) = 12<br/>
+                        7! = 5040
+                    </div>
+                    <div style="margin-top: 12px;">🔢 科学模式 | 进制转换 | 单位换算</div>
+                </div>
+            `
+        },
+        wechat: {
+            icon: '💬',
+            title: '微信',
+            content: `
+                <div><strong>👥 最近聊天</strong></div>
+                <div style="margin: 8px 0;"><span>👩🏻 小玲:</span> 周末聚餐去哪？<br/><span>👨🏻 陈同学:</span> 发来一个定位<br/><span>📢 公众号推送:</span> 最新资讯</div>
+                <div><strong>📁 文件传输助手</strong><br/>👉 收到 3个文件，1个图片</div>
+                <div><strong>📱 朋友圈</strong><br/>朋友分享了周末Vlog~ ❤️ 12个赞</div>
+                <div style="margin-top: 12px; background:#2c7e3a30; border-radius:20px; padding:8px; text-align:center;">语音未接听 (1条)</div>
+            `
+        },
+        music: {
+            icon: '🎵',
+            title: '网易云音乐',
+            content: `
+                <div style="text-align:center;">
+                    <div>🎶 正在播放</div>
+                    <div style="font-weight:bold; margin:10px 0;">《夜曲》 - 周杰伦</div>
+                    <div>📀 专辑: 11月的萧邦</div>
+                    <div style="background:#26263a; border-radius:30px; padding:10px; margin-top:10px;">
+                        ▶️ 播放中  ●━━━━━━━━ 04:32/05:21<br/>
+                        ⏮️ 上一首  ⏸️ 暂停  ⏭️ 下一首
+                    </div>
+                    <div style="margin-top: 12px;">❤️ 推荐歌单: 夏日旋律 | 摇滚精选</div>
+                </div>
+            `
+        }
+    };
+
+    // 打开模态框显示详细信息 (点击任意卡片)
+    function openModal(appId) {
+        const data = appDetails[appId];
+        if (data) {
+            modalIcon.innerText = data.icon;
+            modalTitle.innerText = data.title;
+            modalDetail.innerHTML = data.content;
+        } else {
+            // fallback
+            modalIcon.innerText = '📱';
+            modalTitle.innerText = '后台应用';
+            modalDetail.innerHTML = '<p>暂无详细信息，但这是您选择的卡片后台～</p>';
+        }
+        modal.classList.add('active');
+        // 阻止背景滚动（body滚动屏蔽）
+        document.body.style.overflow = 'hidden';
+    }
+
+    // 关闭模态框
+    function closeModal() {
+        modal.classList.remove('active');
+        document.body.style.overflow = '';
+    }
+
+    // 为每个卡片绑定点击事件（进入详情）
+    cards.forEach(card => {
+        card.addEventListener('click', (e) => {
+            // 防止冒泡干扰（无伤大雅）
+            e.stopPropagation();
+            const appType = card.getAttribute('data-app');
+            if (appType) {
+                openModal(appType);
+            } else {
+                // 防御
+                openModal('qq');
+            }
+        });
+    });
+
+    // 关闭按钮 & 点击模态框背景关闭
+    closeModalBtn.addEventListener('click', closeModal);
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            closeModal();
+        }
+    });
+
+    // 可选: 添加滑动顺畅的触感（滚动区域天然支持scroll-snap）
+    // 针对手机视觉增加轻提示，不做额外逻辑，因为滚动列表本身就是拨动切换后台的感觉
+
+    // 模拟动态岛时间更新（可选）
+    function updateTime() {
+        const timeEl = document.querySelector('.time');
+        if (timeEl) {
+            const now = new Date();
+            let hours = now.getHours();
+            let minutes = now.getMinutes();
+            hours = hours % 12 || 12;
+            const formatted = `${hours}:${minutes < 10 ? '0' + minutes : minutes}`;
+            timeEl.innerText = formatted;
+        }
+    }
+    updateTime();
+    setInterval(updateTime, 60000);
+    
+    // 添加滚动平滑 + 指示器微动
+    const listContainer = document.getElementById('appList');
+    // 首次加载后自动微调，保证滚动体验
+    if (listContainer) {
+        // 使其初始稍微滚动一点点让用户知道可滑动 (只是视觉)
+        // 避免强制滚动过多干扰用户
+    }
+    
+    // 增加卡片触摸波纹感（可选简单样式)
+    // 另外为了让后台列表更像ios，使滚动自然
+    console.log('手机后台列表已加载 — 滑动卡片切换后台，点击卡片查看详细内容');
+    
+    // 针对手机端，确保模态框内长内容可滚动
+    const style = document.createElement('style');
+    style.textContent = `
+        .modal-detail::-webkit-scrollbar {
+            width: 3px;
+        }
+        .modal-detail::-webkit-scrollbar-track {
+            background: rgba(255,255,255,0.1);
+            border-radius: 10px;
+        }
+        .modal-detail::-webkit-scrollbar-thumb {
+            background: rgba(255,255,255,0.4);
+            border-radius: 10px;
+        }
+        .card {
+            transition: all 0.2s cubic-bezier(0.2, 0.9, 0.4, 1.1);
+        }
+        /* 增加平滑滚动感 */
+        .app-list {
+            scroll-behavior: smooth;
+        }
+    `;
+    document.head.appendChild(style);
+    
+    // 附加小功能: 模拟卡片在滑动时稍微有光影反馈 (可选)
+    // 监听滚动位置，动态改变卡片透明度或者阴影？为了增加精致感，可加简单逻辑但不必须
+    // 确保所有卡片都有data-app属性(刚刚已经手动设置)
+    // 边缘检测：给无data-app的卡片补一个（但已齐全）
+    document.querySelectorAll('.card').forEach(c => {
+        if (!c.getAttribute('data-app')) {
+            if (c.querySelector('.app-name')?.innerText.includes('QQ')) c.setAttribute('data-app', 'qq');
+            else if (c.querySelector('.app-name')?.innerText.includes('计算器')) c.setAttribute('data-app', 'calculator');
+            else if (c.querySelector('.app-name')?.innerText.includes('微信')) c.setAttribute('data-app', 'wechat');
+            else if (c.querySelector('.app-name')?.innerText.includes('网易云')) c.setAttribute('data-app', 'music');
+            else c.setAttribute('data-app', 'qq');
+        }
+    });
+    
+    // 增加防误触背景，页面加载完成小优化
+    // 如果用户长按卡片不会有菜单弹出
+    cards.forEach(c => {
+        c.addEventListener('contextmenu', (e) => e.preventDefault());
+    });
+    
+    // 最后确保手机容器滑动舒适，同时后台切换模拟自然
+    // 加入额外提示：页面说明
+    const indicatorFirst = document.createElement('div');
+    // 不重复插入，原有已有指示器，无需再添加
+</script>
+</body>
+</html>
+```
